@@ -1,0 +1,79 @@
+/* Iron Odyssey: scoped to its registration page and Event Hub feature. */
+.odyssey-page .odyssey-shell { width: min(1250px, calc(100% - 2 * var(--ik-site-gutter))) !important; max-width:1250px !important; margin: 0 auto; padding: 28px 0 64px; }
+.odyssey-page [hidden] { display:none !important; }
+.odyssey-page .odyssey-back { color:var(--d-text-2); font-size:.86rem; text-decoration:none; display:inline-block; margin-bottom:20px; }
+.odyssey-page .odyssey-back:hover, .odyssey-page .odyssey-board-heading a:hover { color:var(--d-ember); }
+.odyssey-hero { display:flex; gap:24px; align-items:flex-end; justify-content:space-between; margin-bottom:26px; }
+.odyssey-kicker { color:var(--d-ember); font-size:.75rem; font-weight:800; text-transform:uppercase; letter-spacing:.14em; margin:0 0 8px; }
+.odyssey-page .odyssey-hero h1 { font-family:var(--d-display) !important; font-size:clamp(2.8rem,5.5vw,5.3rem) !important; line-height:1.05; margin:0 0 12px; letter-spacing:-.035em; color:var(--d-text); }
+.odyssey-hero h1 em { font-style:normal; color:var(--d-ember); }
+.odyssey-lead { color:var(--d-text); font-weight:700; font-size:clamp(1rem,1.5vw,1.2rem); margin:0 0 8px; }
+.odyssey-description { color:var(--d-text-2); max-width:760px; margin:0; font-size:.96rem; line-height:1.65; }
+.odyssey-event-status { flex-shrink:0; display:grid; gap:8px; justify-items:end; color:var(--d-muted); font-size:.8rem; }
+.odyssey-status-badge { border:1px solid var(--d-line-2); padding:7px 11px; border-radius:6px; font-weight:700; color:var(--d-text-2); font-size:.77rem; }
+.odyssey-status-badge.open { color:var(--d-ok); border-color:rgba(111,209,155,.32); background:rgba(111,209,155,.08); }
+.odyssey-status-badge.closed { color:var(--d-danger); border-color:rgba(242,130,109,.25); }
+.odyssey-layout { display:grid; grid-template-columns:minmax(0,1.7fr) minmax(320px,1fr); align-items:start; gap:18px; }
+.odyssey-card,.odyssey-board-panel { border:1px solid var(--d-line-2); border-radius:var(--d-r-lg); background:var(--d-s1); min-width:0; }
+.odyssey-card { padding:clamp(16px,2.2vw,27px); }
+.odyssey-board-panel { overflow:hidden; }
+.odyssey-board-heading { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; padding:16px 20px; }
+.odyssey-page .odyssey-card h2,.odyssey-page .odyssey-board-heading h2 { font-family:var(--d-head) !important; font-size:1.22rem !important; line-height:1.2; margin:0; color:var(--d-text); }
+.odyssey-board-heading a { color:var(--d-text-2); font-size:.77rem; text-decoration:none; }
+.odyssey-board-link { display:block; background:#101b27; line-height:0; }
+.odyssey-board-link img { display:block; width:100%; height:auto; }
+.odyssey-stats { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); border-top:1px solid var(--d-line-2); border-bottom:1px solid var(--d-line-2); }
+.odyssey-stats div { display:grid; gap:3px; padding:14px 8px; text-align:center; }
+.odyssey-stats div+div { border-left:1px solid var(--d-line-2); }
+.odyssey-stats strong { font-family:var(--d-num); font-size:1.5rem; color:var(--d-text); }
+.odyssey-stats span { font-size:.72rem; color:var(--d-text-2); }
+.odyssey-preview { padding:17px 20px 19px; }
+.odyssey-preview h3 { font-size:.91rem; font-weight:700; margin:0 0 12px; }
+.odyssey-difficulties { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; margin-bottom:11px; }
+.odyssey-difficulties div { display:grid; grid-template-columns:10px 1fr; align-items:center; gap:4px 8px; padding:10px; background:var(--d-s2); border:1px solid var(--d-line); border-radius:5px; color:var(--d-text-2); font-size:.74rem; }
+.odyssey-difficulties strong { grid-column:2; color:var(--d-text); font-size:.77rem; white-space:nowrap; }
+.odyssey-dot { width:9px; height:9px; border-radius:50%; background:#65bf83; }
+.odyssey-dot.medium { background:#edae46; }.odyssey-dot.hard{background:#ee6268;}.odyssey-dot.epic{background:#67a8f3;}
+.odyssey-preview p,.odyssey-card p { color:var(--d-text-2); font-size:.85rem; line-height:1.55; margin:8px 0 0; }
+.odyssey-card-top { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; }
+.odyssey-count { font-size:.74rem; color:var(--d-ember); font-weight:700; white-space:nowrap; }
+.odyssey-registration form { margin:20px 0 0; }
+.odyssey-registration fieldset { border:0; padding:0; margin:0; min-inline-size:0; display:grid; gap:8px; }
+.odyssey-registration fieldset:disabled { opacity:.62; }
+.odyssey-registration label { font-size:.82rem; font-weight:650; color:var(--d-text); }
+.odyssey-registration input:not([type=checkbox]),.odyssey-registration select { display:block; box-sizing:border-box; width:100%; min-width:0; min-height:44px; border:1px solid var(--d-line-2); border-radius:6px; background:var(--d-s2); color:var(--d-text); font:inherit; padding:10px 12px; }
+.odyssey-registration input:focus,.odyssey-registration select:focus { outline:2px solid var(--d-ember); outline-offset:2px; }
+.odyssey-registration small { font-size:.72rem; color:var(--d-muted); }
+.odyssey-registration #odysseyTimezone { margin-bottom:8px; }
+.odyssey-registration label[for=odysseyTimezone] { margin-top:8px; }
+.odyssey-registration .odyssey-checkbox { display:flex; align-items:flex-start; gap:9px; line-height:1.4; }
+.odyssey-checkbox input { margin:2px 0 0; width:17px; height:17px; accent-color:var(--d-ember); flex-shrink:0; }
+.odyssey-registration .odyssey-privacy { font-size:.72rem; color:var(--d-muted); margin:6px 0 4px; }
+.odyssey-button { display:inline-flex; align-items:center; justify-content:center; text-decoration:none; text-align:center; min-height:42px; box-sizing:border-box; padding:10px 15px; border-radius:6px; border:1px solid var(--d-line-2); color:var(--d-text); background:var(--d-s2); font:700 .86rem var(--d-ui); cursor:pointer; }
+.odyssey-page .odyssey-button.primary { background:var(--d-ember-fill) !important; color:var(--d-on-ember) !important; border-color:var(--d-ember) !important; }
+.odyssey-button:hover:not(:disabled) { filter:brightness(1.1); }
+.odyssey-button:disabled { cursor:not-allowed; opacity:.65; }
+.odyssey-button:focus-visible, .odyssey-board-link:focus-visible { outline:2px solid var(--d-ember); outline-offset:3px; }
+.odyssey-registration .odyssey-button { width:100%; }
+.odyssey-login { margin-top:18px; }
+.odyssey-registration #odysseyWithdraw { margin-top:9px; }
+.odyssey-page .odyssey-message { background:var(--d-s2); padding:11px 12px; border-radius:5px; margin-top:14px; font-size:.8rem; }
+.odyssey-page .odyssey-message.success { color:var(--d-ok); }.odyssey-page .odyssey-message.error { color:var(--d-danger); }
+.odyssey-roster,.odyssey-staff { margin-top:18px; }
+.odyssey-roster-list { list-style:none; padding:0; margin:16px 0 0; display:grid; grid-template-columns:repeat(auto-fill,minmax(140px,1fr)); gap:8px; }
+.odyssey-roster-list:empty { margin:0; }
+.odyssey-roster-list li { display:flex; align-items:center; gap:8px; min-width:0; overflow-wrap:anywhere; font-size:.85rem; padding:10px 12px; border:1px solid var(--d-line); border-radius:5px; background:var(--d-s2); color:var(--d-text); }
+.odyssey-roster-list li::before { content:""; flex-shrink:0; width:7px; height:7px; border-radius:50%; background:var(--d-ember); }
+.odyssey-staff-actions { display:flex; flex-wrap:wrap; gap:10px; margin-top:14px; }
+.odyssey-staff-table { overflow:auto; margin-top:15px; }
+.odyssey-staff table { border-collapse:collapse; width:100%; min-width:650px; text-align:left; font-size:.8rem; }
+.odyssey-staff th,.odyssey-staff td { padding:10px 12px; border-bottom:1px solid var(--d-line-2); white-space:nowrap; }
+.odyssey-staff th { color:var(--d-text-2); background:var(--d-s2); }
+.odyssey-event-feature { display:grid; grid-template-columns: minmax(130px,230px) 1fr auto; align-items:center; gap:18px; border:1px solid var(--d-line-2); border-radius:var(--d-r-lg); background:var(--d-s1); padding:14px; margin:20px 0 0; color:var(--d-text); text-decoration:none; }
+.odyssey-event-feature:hover { border-color:var(--d-ember); }
+.odyssey-event-feature img { width:100%; height:auto; display:block; border-radius:5px; }
+.odyssey-event-feature strong { display:block; font-family:var(--d-display); font-size:1.35rem; color:var(--d-text); margin-bottom:4px; }
+.odyssey-event-feature span { display:block; color:var(--d-text-2); font-size:.84rem; line-height:1.45; }
+.odyssey-event-feature b { font-size:.85rem; color:var(--d-ember); padding-right:10px; white-space:nowrap; }
+@media(max-width:900px){.odyssey-layout{grid-template-columns:minmax(0,1fr);}.odyssey-event-status{justify-items:start;}.odyssey-hero{align-items:flex-start; flex-direction:column; gap:12px;}.odyssey-registration{grid-row:2;}}
+@media(max-width:540px){.odyssey-page .odyssey-shell{padding-top:16px;}.odyssey-difficulties{grid-template-columns:repeat(2,minmax(0,1fr));}.odyssey-stats strong{font-size:1.15rem;}.odyssey-stats span{font-size:.64rem;}.odyssey-event-feature{grid-template-columns:100px 1fr; gap:10px;}.odyssey-event-feature b{grid-column:2;}.odyssey-board-heading,.odyssey-preview{padding-inline:13px;}}

@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Join Iron Odyssey, Ironkin's ten-day, four-team adventure across a 48-tile board.">
+  <title>Iron Odyssey | Ironkin Clan</title>
+  <link rel="icon" type="image/png" href="/assets/ironkin-emblem-favicon.png">
+  <link rel="apple-touch-icon" href="/assets/ironkin-emblem.png">
+  <link rel="stylesheet" href="/assets/css/styles.css?v=20261017-i1">
+  <link rel="stylesheet" href="/assets/css/premium-v5.css?v=20261017-d1">
+  <link rel="stylesheet" href="/assets/css/ironkin-sitewide-layout.css?v=20261016-wide-v1">
+  <link rel="stylesheet" href="/assets/css/ironkin-d.css?v=20261017-fx1">
+  <link rel="stylesheet" href="/assets/css/iron-odyssey.css?v=20261230-1">
+</head>
+<body class="premium-ui odyssey-page">
+  <div id="siteNav"></div>
+  <main class="page odyssey-shell">
+    <a class="odyssey-back" href="/events.html">← Event Hub</a>
+    <header class="odyssey-hero">
+      <div>
+        <p class="odyssey-kicker">Ironkin Clan Event</p>
+        <h1>Iron <em>Odyssey</em></h1>
+        <p class="odyssey-lead">Roll the dice. Conquer the challenges. Outplay the competition.</p>
+        <p class="odyssey-description">Four teams embark on a ten-day adventure across a 48-tile board. Complete challenges to earn Crystal Shards, trade them for Ironman Helms, and use mysterious shop items to turn the game in your favour. The team with the most helms wins.</p>
+      </div>
+      <div class="odyssey-event-status">
+        <span id="odysseyBadge" class="odyssey-status-badge">Checking registration…</span>
+        <span>Event dates to be announced</span>
+      </div>
+    </header>
+    <div class="odyssey-layout">
+      <section class="odyssey-board-panel" aria-labelledby="board-heading">
+        <div class="odyssey-board-heading">
+          <h2 id="board-heading">The board</h2>
+          <a href="/assets/images/iron-odyssey-board.webp" target="_blank" rel="noopener">View full image ↗</a>
+        </div>
+        <a class="odyssey-board-link" href="/assets/images/iron-odyssey-board.webp" target="_blank" rel="noopener" aria-label="Open Iron Odyssey board at full size">
+          <img src="/assets/images/iron-odyssey-board.webp" width="1286" height="720" alt="Iron Odyssey's looping game board with green easy, yellow medium, red hard and blue epic tiles, shops and an Ironman Helm.">
+        </a>
+        <div class="odyssey-stats">
+          <div><strong>10</strong><span>Days</span></div>
+          <div><strong>4</strong><span>Teams</span></div>
+          <div><strong>48</strong><span>Tiles</span></div>
+          <div><strong>2</strong><span>Moves per day</span></div>
+        </div>
+        <div class="odyssey-preview">
+          <h3>Four levels of challenge</h3>
+          <div class="odyssey-difficulties" aria-label="Tile difficulty and successful challenge rewards">
+            <div><i class="odyssey-dot easy"></i><span>Easy</span><strong>1 shard</strong></div>
+            <div><i class="odyssey-dot medium"></i><span>Medium</span><strong>3 shards</strong></div>
+            <div><i class="odyssey-dot hard"></i><span>Hard</span><strong>5 shards</strong></div>
+            <div><i class="odyssey-dot epic"></i><span>Epic</span><strong>8 shards</strong></div>
+          </div>
+          <p>Skilling, clues, bossing, raids and more await. Spend wisely: a shop visit can change everything. Full challenges and rules will be revealed by staff.</p>
+        </div>
+      </section>
+      <section id="registration" class="odyssey-card odyssey-registration" aria-labelledby="registration-heading">
+        <div class="odyssey-card-top">
+          <h2 id="registration-heading">Join the Odyssey</h2>
+          <span id="odysseyCount" class="odyssey-count">— registered</span>
+        </div>
+        <p>Sign up individually. Staff will organize the four teams after registration closes.</p>
+        <div id="odysseyLogin" class="odyssey-login" hidden>
+          <a class="odyssey-button primary" href="/api/auth/login?returnTo=%2Firon-odyssey.html">Sign in with Discord</a>
+        </div>
+        <form id="odysseyForm">
+          <fieldset id="odysseyFields" disabled>
+            <label for="odysseyRsn">OSRS username</label>
+            <input id="odysseyRsn" maxlength="12" required autocomplete="off" placeholder="Your in-game name" spellcheck="false">
+            <small>Must be listed in the Ironkin Wise Old Man group.</small>
+            <label for="odysseyTimezone">Timezone</label>
+            <select id="odysseyTimezone" required><option value="">Select your timezone</option></select>
+            <label class="odyssey-checkbox"><input type="checkbox" id="odysseyCaptain"><span>I'm interested in being a team captain <small>(optional)</small></span></label>
+            <p class="odyssey-privacy">Your RSN appears on the registration list. Your timezone and captain preference are visible to staff.</p>
+            <button class="odyssey-button primary" id="odysseySubmit" type="submit">Sign Up</button>
+          </fieldset>
+          <button class="odyssey-button secondary" id="odysseyWithdraw" type="button" hidden disabled>Withdraw registration</button>
+        </form>
+        <p id="odysseyStatus" class="odyssey-message" role="status" aria-live="polite">Loading registration…</p>
+        <a id="odysseyRetry" href="/iron-odyssey.html" hidden>Reload registration</a>
+      </section>
+    </div>
+    <section class="odyssey-card odyssey-roster" aria-labelledby="roster-heading">
+      <div class="odyssey-card-top">
+        <div><h2 id="roster-heading">Registered Ironkin</h2><p>Check who is joining the adventure.</p></div>
+      </div>
+      <ul id="odysseyRoster" class="odyssey-roster-list" aria-live="polite"></ul>
+      <p id="odysseyRosterEmpty">Loading roster…</p>
+    </section>
+    <section id="odysseyStaff" class="odyssey-card odyssey-staff" aria-labelledby="staff-heading" hidden>
+      <div><h2 id="staff-heading">Staff registration controls</h2><p>Close registration to freeze the roster, then export it for team assignments.</p></div>
+      <div class="odyssey-staff-actions">
+        <button id="odysseyToggle" class="odyssey-button secondary" type="button" disabled>Close registration</button>
+        <button id="odysseyExport" class="odyssey-button secondary" type="button" disabled>Export signup sheet (CSV)</button>
+      </div>
+      <p id="odysseyStaffStatus" role="status" aria-live="polite"></p>
+      <div class="odyssey-staff-table">
+        <table>
+          <thead><tr><th>RSN</th><th>Discord username</th><th>Timezone</th><th>Captain interest</th><th>Registered</th></tr></thead>
+          <tbody id="odysseyStaffRows"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+  <footer><p>© Ironkin Clan. Not affiliated with Jagex.</p></footer>
+  <script src="/assets/js/script.js?v=20261017-p2"></script>
+  <script src="/assets/js/iron-odyssey.js?v=20261230-1" defer></script>
+  <script src="/assets/js/premium-v5.js?v=20260825-v5-fix1" defer></script>
+  <script src="/assets/js/ironkin-motion.js?v=20261017-d1" defer></script>
+  <script src="/assets/js/ironkin-icons.js?v=20261017-i1" defer></script>
+</body>
+</html>
