@@ -1,10 +1,15 @@
 (() => {
   "use strict";
+  if(typeof location!=="undefined"){
+    const params=new URLSearchParams(location.search||"");
+    if(params.has("sandbox")||params.has("as"))return;
+  }
   const $ = id => document.getElementById(id);
   const endpoint = "/api/iron-odyssey/signup";
   const form = $("odysseyForm"), fields = $("odysseyFields"), rsn = $("odysseyRsn"), zone = $("odysseyTimezone"),
     captain = $("odysseyCaptain"), submit = $("odysseySubmit"), withdraw = $("odysseyWithdraw"), roster = $("odysseyRoster"),
     toggle = $("odysseyToggle"), exportButton = $("odysseyExport");
+  if(!form)return;
   let state = null, busy = false;
 
   function message(text, kind = "") {
@@ -47,7 +52,7 @@
     const badge = $("odysseyBadge");
     badge.textContent = state.signupOpen ? "Registration open" : "Registration closed";
     badge.className = "odyssey-status-badge " + (state.signupOpen ? "open" : "closed");
-    $("odysseyLogin").hidden = state.signedIn || !state.signupOpen;
+    $("odysseyLogin").hidden = state.signedIn;
     $("odysseyRetry").hidden = true;
     const entries = state.signups || [];
     $("odysseyCount").textContent = `${entries.length} registered`;
@@ -141,7 +146,11 @@
     const a = document.createElement("a"); a.href = url; a.download = "iron-odyssey-signups.csv"; document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   });
+  $("odysseyRetry").addEventListener("click",event=>{event.preventDefault();if(!busy)load();});
+  if(typeof window!=="undefined"){
+    window.addEventListener("odyssey:registration",()=>{if(!busy)load();});
+  }
   fillZones();
   load();
-  fetch("/api/iron-odyssey/game",{cache:"no-store",credentials:"same-origin"}).then(r=>r.ok?r.json():null).then(g=>{if(g?.startDate) $("odysseyEventDate").textContent="Starts "+g.startDate+" at 8 AM EST";}).catch(()=>{});
+  if(typeof location==="undefined"||location.pathname!=="/iron-odyssey-game.html")fetch("/api/iron-odyssey/game",{cache:"no-store",credentials:"same-origin"}).then(r=>r.ok?r.json():null).then(g=>{if(g?.startDate) $("odysseyEventDate").textContent="Starts "+g.startDate+" at 8 AM EST";}).catch(()=>{});
 })();

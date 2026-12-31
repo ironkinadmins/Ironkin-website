@@ -9,13 +9,13 @@
 <link rel="stylesheet" href="/assets/css/ironkin-sitewide-layout.css?v=20261016-wide-v1">
 <link rel="stylesheet" href="/assets/css/ironkin-d.css?v=20261017-fx1">
 <link rel="stylesheet" href="/assets/css/iron-odyssey.css?v=20261230-1">
-<link rel="stylesheet" href="/assets/css/iron-odyssey-game.css?v=20261230-5">
+<link rel="stylesheet" href="/assets/css/iron-odyssey-game.css?v=20261230-6">
 </head>
 <body class="premium-ui odyssey-page odyssey-game">
 <div id="siteNav"></div>
 <main class="page odyssey-shell">
   <a id="ogBack" class="odyssey-back" href="/events.html">← Event Hub</a>
-  <header class="odyssey-hero"><div><p class="odyssey-kicker">Team adventure</p><h1>Iron <em>Odyssey</em></h1><p id="ogSubtitle" class="odyssey-description">48 tiles. Four teams. One winning crew.</p></div><div class="og-actions"><a id="ogRegistration" class="odyssey-button secondary" href="/iron-odyssey.html">Registration</a><button class="odyssey-button secondary" id="ogRefresh">Refresh</button></div></header>
+  <header class="odyssey-hero"><div><p class="odyssey-kicker">Team adventure</p><h1>Iron <em>Odyssey</em></h1><p id="ogSubtitle" class="odyssey-description">48 tiles. Four teams. One winning crew.</p></div><div class="og-actions"><a id="ogRegistration" class="odyssey-button secondary" href="#registration">Registration</a><button class="odyssey-button secondary" id="ogRefresh">Refresh</button></div></header>
   <p id="ogMessage" role="status" aria-live="polite" class="odyssey-message">Loading Iron Odyssey…</p>
   <div id="ogMode" hidden></div>
   <div id="ogApp" hidden>
@@ -23,10 +23,68 @@
     <nav id="ogTabs" class="og-tabs" aria-label="Event dashboard sections"></nav>
     <section id="ogPanel" aria-label="Event dashboard"></section>
   </div>
+  <section id="ogRegistrationSection" hidden aria-label="Iron Odyssey registration">
+    <div class="og-registration-intro">
+      <p class="odyssey-lead">Roll the dice. Conquer the challenges. Outplay the competition.</p>
+      <p class="odyssey-description">Four teams embark on a ten-day adventure across a 48-tile board. Complete challenges to earn Crystal Shards, spend them on Ironman Helms and use shop items to turn the game in your favour.</p>
+      <a class="odyssey-button secondary" href="#board">Back to board</a>
+    </div>
+    <div class="og-registration-grid">
+      <section id="registration" class="odyssey-card odyssey-registration" aria-labelledby="registration-heading">
+        <div class="odyssey-card-top">
+          <h2 id="registration-heading">Join the Odyssey</h2>
+          <span id="odysseyCount" class="odyssey-count">— registered</span>
+        </div>
+        <div class="og-registration-info"><span id="odysseyBadge" class="odyssey-status-badge">Checking registration…</span><span id="odysseyEventDate">Event dates to be announced</span></div>
+        <p>Sign up individually. Staff will organize the four teams after registration closes.</p>
+        <div id="odysseyLogin" class="odyssey-login" hidden>
+          <a class="odyssey-button primary" href="/api/auth/login?refresh=1&amp;returnTo=%2Firon-odyssey-game.html%23registration">Sign in with Discord</a>
+        </div>
+        <form id="odysseyForm">
+          <fieldset id="odysseyFields" disabled>
+            <label for="odysseyRsn">OSRS username</label>
+            <input id="odysseyRsn" maxlength="12" required autocomplete="off" placeholder="Your in-game name" spellcheck="false">
+            <small>Must be listed in the Ironkin Wise Old Man group.</small>
+            <label for="odysseyTimezone">Timezone</label>
+            <select id="odysseyTimezone" required><option value="">Select your timezone</option></select>
+            <label class="odyssey-checkbox"><input type="checkbox" id="odysseyCaptain"><span>I'm interested in being a team captain <small>(optional)</small></span></label>
+            <p class="odyssey-privacy">Your RSN appears on the registration list. Your timezone and captain preference are visible to staff.</p>
+            <button class="odyssey-button primary" id="odysseySubmit" type="submit">Sign Up</button>
+          </fieldset>
+          <button class="odyssey-button secondary" id="odysseyWithdraw" type="button" hidden disabled>Withdraw registration</button>
+        </form>
+        <p id="odysseyStatus" class="odyssey-message" role="status" aria-live="polite">Loading registration…</p>
+        <a id="odysseyRetry" href="/iron-odyssey-game.html#registration" hidden>Reload registration</a>
+      </section>
+    <section class="odyssey-card odyssey-roster" aria-labelledby="roster-heading">
+      <div class="odyssey-card-top">
+        <div><h2 id="roster-heading">Registered Ironkin</h2><p>Check who is joining the adventure.</p></div>
+      </div>
+      <ul id="odysseyRoster" class="odyssey-roster-list" aria-live="polite"></ul>
+      <p id="odysseyRosterEmpty">Loading roster…</p>
+    </section>
+    </div>
+    <section id="odysseyStaff" class="odyssey-card odyssey-staff" aria-labelledby="staff-heading" hidden>
+      <div><h2 id="staff-heading">Staff registration controls</h2><p>Close registration, then open the event organizer to verify identities, exclude ineligible players and assign teams.</p></div>
+      <div class="odyssey-staff-actions">
+        <a class="odyssey-button secondary" href="/iron-odyssey-game.html#staff">Manage teams &amp; roster</a>
+        <button id="odysseyToggle" class="odyssey-button secondary" type="button" disabled>Close registration</button>
+        <button id="odysseyExport" class="odyssey-button secondary" type="button" disabled>Export signup sheet (CSV)</button>
+      </div>
+      <p id="odysseyStaffStatus" role="status" aria-live="polite"></p>
+      <div class="odyssey-staff-table">
+        <table>
+          <thead><tr><th>RSN</th><th>Discord username</th><th>Timezone</th><th>Captain interest</th><th>Registered</th></tr></thead>
+          <tbody id="odysseyStaffRows"></tbody>
+        </table>
+      </div>
+    </section>
+  </section>
 </main>
 <footer><p>© Ironkin Clan. Not affiliated with Jagex.</p></footer>
 <script src="/assets/js/script.js?v=20261017-p2"></script>
-<script src="/assets/js/iron-odyssey-game.js?v=20261230-5" defer></script>
+<script src="/assets/js/iron-odyssey-game.js?v=20261230-6" defer></script>
+<script src="/assets/js/iron-odyssey.js?v=20261230-2" defer></script>
 <script src="/assets/js/premium-v5.js?v=20260825-v5-fix1" defer></script>
 <script src="/assets/js/ironkin-icons.js?v=20261017-i1" defer></script>
 </body></html>

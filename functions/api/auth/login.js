@@ -5,9 +5,11 @@ export async function onRequestGet({ request, env }) {
   const requestedReturnTo = url.searchParams.get("returnTo") || "/";
   const returnTo = requestedReturnTo.startsWith("/") && !requestedReturnTo.startsWith("//") ? requestedReturnTo : "/";
 
-  // A valid Ironkin session means Discord does not need to be invoked again.
+  // Odyssey can explicitly request a fresh Discord login, even when an older
+  // signed site session is still valid elsewhere. Never bypass role checks.
+  const forceRefresh = url.searchParams.get("refresh") === "1";
   const existingSession = await getSession(request, env);
-  if (existingSession) return Response.redirect(new URL(returnTo, url.origin).toString(), 302);
+  if (existingSession && !forceRefresh) return Response.redirect(new URL(returnTo, url.origin).toString(), 302);
 
   const redirectUri = env.DISCORD_REDIRECT_URI || `${url.origin}/api/auth/callback`;
   // Signed state does not depend on a browser cookie surviving Discord's in-app

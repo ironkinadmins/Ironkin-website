@@ -4,7 +4,8 @@ const $=id=>document.getElementById(id), params=new URL("https://odyssey.invalid
  sandbox=params.getAll("sandbox").length===1&&params.get("sandbox")==="1", invalidMode=(params.has("sandbox")&&!sandbox)||(!sandbox&&params.has("as"))||params.getAll("as").length>1, preview=sandbox?(params.get("as")||""):"",
  scoped=path=>sandbox?path+(path.includes("?")?"&":"?")+"sandbox=1"+(preview?"&as="+encodeURIComponent(preview):""):path,
  endpoint=scoped("/api/iron-odyssey/game"),modeHeaders=sandbox?{"X-Odyssey-Mode":"test"}:{}, colors=["#cb4b50","#247ec4","#2f9b62","#ae6bce"];
-let data=null,busy=false,tab=["#staff","#team","#rules","#shop","#log"].includes(location.hash)?location.hash.slice(1):"board",selectedTile=0,actingTeam="",lastVersion=-1,evidenceDraft=false;
+const validTabs=["board","team","rules","shop","log","staff",...(!sandbox&&!invalidMode?["registration"]:[])];
+let data=null,busy=false,tab=validTabs.includes((location.hash||"").slice(1))?location.hash.slice(1):"board",selectedTile=0,actingTeam="",lastVersion=-1,evidenceDraft=false;
 const E=(tag,attrs={},...children)=>{
   const el=document.createElement(tag);
   for(const [key,val] of Object.entries(attrs)){if(val===undefined||val===null)continue;if(key==="class")el.className=val;else if(key==="style")Object.assign(el.style,val);else if(key.startsWith("on"))el.addEventListener(key.slice(2),val);else if(key==="disabled")el.disabled=val;else if(key==="checked")el.checked=val;else if(key==="value")el.value=val;else el.setAttribute(key,String(val));}
@@ -24,7 +25,7 @@ const currentTime=(round)=>data.startDate?new Date(Date.parse(data.startDate+"T1
 async function request(options={}){
  let response;try{response=await fetch(endpoint,{credentials:"same-origin",cache:"no-store",...options,headers:{...options.headers,...modeHeaders}});}catch(e){e.uncertain=true;throw e;}
  const result=await response.json().catch(()=>null);
- if(!response.ok||!result){const e=Error(result?.error||"Event request failed.");e.uncertain=!result||response.status>=500;throw e;}return result;
+ if(!response.ok||!result){const e=Error(result?.error||"Event request failed.");e.status=response.status;e.uncertain=!result||response.status>=500;throw e;}return result;
 }
 async function load(force=false,silent=false){
  try{
@@ -34,7 +35,14 @@ async function load(force=false,silent=false){
   }
   if(!silent)msg("Event state loaded.");
   return true;
- }catch(error){if(!silent||!data)msg(error.message,"error");return false;}
+ }catch(error){
+  if(sandbox&&(error.status===401||error.status===403)){
+   data=null;lastVersion=-1;$("ogApp").hidden=true;
+   for(const id of ["ogPanel","ogKpis","ogTabs"])$(id)?.replaceChildren();
+   showTestLogin();
+  }
+  if(!silent||!data)msg(error.message,"error");return false;
+ }
 }
 async function act(action,fields={},confirmText=""){
  if(busy||!data||confirmText&&!confirm(confirmText))return;
@@ -103,18 +111,31 @@ function renderMode(){
  selector.value=preview;
  mode.replaceChildren(E("strong",{},"TEST MODE — isolated from live event"),p("All changes, scores and proof stay in this rehearsal. No public Discord announcements."),E("p",{},"Simulated time: "+date(data.testClock)),E("label",{class:"og-select-team"},"Preview as",selector),E("a",{class:"odyssey-button secondary",href:"/iron-odyssey-game.html#staff"},"Exit to live event"));
 }
+function switchTab(id,updateHash=true){
+ if(!validTabs.includes(id))return;
+ tab=id;
+ if(updateHash)history.replaceState(null,"","#"+id);
+ const registration=$("ogRegistrationSection");
+ if(registration)registration.hidden=tab!=="registration";
+ $("ogPanel").hidden=tab==="registration";
+ if(data)render();
+ if(tab==="registration"&&typeof window!=="undefined")window.dispatchEvent(new Event("odyssey:registration"));
+}
 function render(){
  renderMode();
  evidenceDraft=false;
  if(tab==="staff"&&!data.staff)tab="board";
- if(!["board","team","rules","shop","log","staff"].includes(tab))tab="board";
+ if(!validTabs.includes(tab))tab="board";
+ const registration=$("ogRegistrationSection");if(registration)registration.hidden=tab!=="registration";
+ $("ogPanel").hidden=tab==="registration";
+ const dateLabel=$("odysseyEventDate");if(dateLabel)dateLabel.textContent=data.startDate?"Starts "+data.startDate+" at 8 AM EST":"Event dates to be announced";
  $("ogSubtitle").textContent=`${statusLabel()} · ${data.startDate?(sandbox?"Practice starts ":"Starts ")+data.startDate+" (8 AM EST)":"Dates to be announced"}`;
  const kpis=[["Event",statusLabel()],["Movement round",data.round+"/20"],["Crystal Shards in prize pool",fmt(data.prizePool)],["Turn",data.stage==="idle"?"—":current()?.name||"—"]];
  $("ogKpis").replaceChildren(...kpis.map(([l,v])=>E("div",{class:"og-kpi"},E("span",{},l),E("strong",{},v))));
- const tabs=[["board","Board & standings"],["team","Team dashboard"],["rules","Rules"],["shop","Magical Wares"],["log","Action log"],...(data.staff?[["staff","Staff controls"]]:[])];
- $("ogTabs").replaceChildren(...tabs.map(([id,label])=>E("button",{type:"button","aria-current":String(tab===id),onclick:()=>{tab=id;history.replaceState(null,"","#"+id);render();}},label)));
+ const tabs=[["board","Board & standings"],...(!sandbox?[["registration","Registration"]]:[]),["team","Team dashboard"],["rules","Rules"],["shop","Magical Wares"],["log","Action log"],...(data.staff?[["staff","Staff controls"]]:[])];
+ $("ogTabs").replaceChildren(...tabs.map(([id,label])=>E("button",{type:"button","aria-current":String(tab===id),onclick:()=>switchTab(id)},label)));
  const renderers={board:boardPanel,team:teamPanel,rules:rulesPanel,shop:shopPanel,log:logPanel,staff:staffPanel};
- $("ogPanel").replaceChildren(renderers[tab]());
+ if(tab==="registration")$("ogPanel").replaceChildren();else $("ogPanel").replaceChildren(renderers[tab]());
 }
 function boardPanel(){
  const map=E("div",{class:"og-board-wrap"},E("img",{src:"/assets/images/iron-odyssey-board.webp",alt:"Iron Odyssey board with 48 numbered tile controls."}));
@@ -165,7 +186,8 @@ function proofCard(proof){
 function teamPanel(){
  const t=selectActing();
  if(!t&&sandbox)return card("Test team",p("Use the Preview as selector to choose a demo player, or return to organizer mode."));
- if(!t)return card("Your team",p(data.signedIn?"You have not been assigned to a team yet.":"Sign in with Discord to view your team and submit proof."),E("a",{class:"odyssey-button primary",href:data.signedIn?"/iron-odyssey.html":"/api/auth/login?returnTo=%2Firon-odyssey-game.html"},data.signedIn?"View registration":"Sign in with Discord"));
+ if(!t&&sandbox)return card("Your team",p("Select a dummy team member using Preview as above."));
+ if(!t)return card("Your team",p(data.signedIn?"You have not been assigned to a team yet.":"Sign in with Discord to view your team and submit proof."),E("a",{class:"odyssey-button primary",href:data.signedIn?"#registration":"/api/auth/login?refresh=1&returnTo=%2Firon-odyssey-game.html%23team"},data.signedIn?"View registration":"Sign in with Discord"));
  const c=t.challenge;
  const heading=card(t.name,teamChooser(t),E("div",{class:"og-kpis"},[["Helms",t.helms],["Shards",t.shards],["Total spend",t.totalSpent??t.shopSpent],["Tile",t.position+1]].map(([label,v])=>E("div",{class:"og-kpi"},E("span",{},label),E("strong",{},fmt(v))))),h("Roster","h3"),p(t.members.map(m=>m.rsn+(m.captain?" (Captain)":"")).join(", ")||"No members assigned."));
  if(canAct(t)&&data.status==="active"&&data.stage==="helm"&&current()?.id===t.id)heading.append(warning("Your team has an Ironman Helm purchase opportunity."),actions(button("Buy Helm · 25 shards",()=>act("helm-choice",{teamId:t.id,buy:true},"Buy one Ironman Helm?"),t.shards<25,true),button("Skip Helm",()=>act("helm-choice",{teamId:t.id,buy:false},"Skip this opportunity?"))));
@@ -252,7 +274,7 @@ function staffPanel(){
   root.append(card("Event configuration",warning("Confirm the board direction, special tile numbers and ambiguous shop effects before starting. Shop and Helm positions are numbered clockwise from the illustrated Start."),
    form("",[field("startDate","Day 1 (8 AM EST)","date",cfg.startDate,{required:true}),field("shops","Four shop tile numbers","text",cfg.shops.map(x=>x+1).join(", "),{required:true,advanced:true}),field("helm","Initial Helm tile","number",cfg.helm+1,{min:2,max:48,required:true,advanced:true}),field("serpentineExtra","Serpentine extra shards","number",cfg.serpentineExtra??3,{min:0,required:true}),field("retributionPool","Retribution prize-pool shards","number",cfg.retributionPool??25,{min:0,required:true}),yes("allowDebt","Allow negative shard balances",cfg.allowDebt,{advanced:true}),yes("countHelms","Count Helm purchases toward Big Spenders",cfg.countHelms!==false,{advanced:true}),yes("freezeKeepsChallenge","Frozen teams keep their challenge",cfg.freezeKeepsChallenge!==false,{advanced:true}),yes("gambitCarriesProgress","Approved progress follows swapped challenges",cfg.gambitCarriesProgress!==false,{advanced:true})],"Save configuration",v=>act("configure",{...v,shops:v.shops.split(",").map(x=>Number(x.trim())-1),helm:v.helm-1}),{help:"The workbook says 3M / 25M Crystal Shards for the two effects. Enter the actual shard amounts you intend to use.",primary:true}),
    actions(button(data.publicRules?"Hide rulebook":"Reveal rulebook",()=>act("reveal-rules",{reveal:!data.publicRules})),button("Start event (lock roster)",()=>act("start",{confirmed:true},sandbox?"Start the TEST event? No live data changes.":"Start Iron Odyssey? Confirm that Discord / RSN identities, shard costs, board and teams are verified."),false,true))));
-  const roster=card("Team formation",p(sandbox?"The eight dummy signups are already assigned.":"1. Close registration. 2. Sync roster. 3. Verify each RSN and Discord identity, exclude invalid signups, assign teams and captains."),actions(sandbox?null:E("a",{class:"odyssey-button secondary",href:"/iron-odyssey.html#odysseyStaff"},"Signup controls"),button(sandbox?"Sync dummy roster":"Sync closed signup roster",()=>act("sync-roster")),button("Randomize equal-sized teams",()=>act("balance",{},"Replace assignments with a random equal-size distribution and reset captains?"),data.roster.length<4)));
+  const roster=card("Team formation",p(sandbox?"The eight dummy signups are already assigned.":"1. Close registration. 2. Sync roster. 3. Verify each RSN and Discord identity, exclude invalid signups, assign teams and captains."),actions(sandbox?null:E("a",{class:"odyssey-button secondary",href:"#registration"},"Signup controls"),button(sandbox?"Sync dummy roster":"Sync closed signup roster",()=>act("sync-roster")),button("Randomize equal-sized teams",()=>act("balance",{},"Replace assignments with a random equal-size distribution and reset captains?"),data.roster.length<4)));
   for(const r of data.roster)roster.append(form(r.rsn,[select("teamId","Team",[["","Unassigned"],...teamOpts().filter(x=>x[0])],r.teamId)],"Save assignment",v=>act("assign",{discordId:r.discordId,...v}),{help:(r.discordName?"Discord: "+r.discordName+" · ":"")+r.timezone+(r.captainInterest?" · interested in captain":"")}));
   if(data.roster.length)roster.append(E("details",{class:"og-advanced"},E("summary",{},"Exclude an invalid / withdrawn registration"),form("",[select("discordId","Member",data.roster.map(r=>[r.discordId,r.rsn])),field("reason","Reason","text","",{required:true})],"Exclude",v=>act("exclude-signup",v,"Exclude this registration from the event roster?"))));
   if(data.excluded?.length)roster.append(form("Restore excluded registration",[select("discordId","Member",data.excluded.map(r=>[r.discordId,r.rsn])),field("reason","Reason","text","",{required:true})],"Restore",v=>act("restore-signup",v)));
@@ -280,13 +302,23 @@ function staffPanel(){
  return root;
 }
 if(invalidMode){msg("Invalid test-mode link. Open Test Mode from the admin page.","error");return;}
+function showTestLogin(){
+ const mode=$("ogMode");
+ if(mode){mode.hidden=false;mode.className="og-test-banner";mode.replaceChildren(E("strong",{},"TEST MODE — staff-only rehearsal"),p("Council and Event Moderators can access this isolated rehearsal. Refresh your Discord session if your access has changed."),E("a",{class:"odyssey-button secondary",href:"/api/auth/login?refresh=1&returnTo="+encodeURIComponent("/iron-odyssey-game.html?sandbox=1#staff")},"Sign in / refresh Discord access"));}
+}
 if(sandbox){
- const mode=$("ogMode");if(mode){mode.hidden=false;mode.className="og-test-banner";mode.replaceChildren(E("strong",{},"TEST MODE — staff-only rehearsal"),E("a",{class:"odyssey-button secondary",href:"/api/auth/login?returnTo="+encodeURIComponent("/iron-odyssey-game.html?sandbox=1#staff")},"Sign in / refresh Discord access"));}
+ showTestLogin();
  const reg=$("ogRegistration");if(reg)reg.hidden=true;
  const back=$("ogBack");if(back)back.hidden=true;
+}else{
+ const reg=$("ogRegistration");if(reg)reg.addEventListener("click",e=>{e.preventDefault();switchTab("registration");});
 }
-$("ogRefresh").addEventListener("click",()=>{if(!busy)load(true);});
-if(location.hash&&location.hash.length>1)tab=location.hash.slice(1);
+if(typeof window!=="undefined")window.addEventListener("hashchange",()=>{
+ const hash=(location.hash||"").slice(1);
+ if(validTabs.includes(hash))switchTab(hash,false);
+});
+switchTab(tab,false);
+$("ogRefresh").addEventListener("click",()=>{if(!busy){load(true);if(tab==="registration"&&typeof window!=="undefined")window.dispatchEvent(new Event("odyssey:registration"));}});
 load(true);
 setInterval(()=>{if(!busy&&!evidenceDraft&&!["INPUT","SELECT","TEXTAREA"].includes(document.activeElement?.tagName)&&!document.hidden&&!$("ogProofFile")?.files?.length)load(false,true);},25000);
 })();
