@@ -215,11 +215,103 @@ function teamPanel(){
  const past=card("Challenge history",...(data.challengeHistory.filter(c=>c.teamId===t.id).slice().reverse().map(c=>E("div",{class:"og-log-row"},E("strong",{},c.name+" · "+c.status),E("span",{},c.status==="complete"?"+ "+c.reward+" shards":c.status==="transferred"?"Transferred":"− "+(c.lost||0)+" shards")))));
  return E("div",{class:"og-grid"},E("div",{class:"og-stack"},heading,challenge,evidence),E("div",{class:"og-stack"},card("Inventory",...Object.entries(t.inventory||{}).filter(([,v])=>v>0).map(([id,v])=>p((data.items.find(x=>x.id===id)?.name||id)+" × "+v)),button("Open shop and use items",()=>{tab="shop";render();})),past,ownLog));
 }
+// UI-only organization: every official rule is displayed verbatim in its category.
+const ruleCategories=[
+ ["overview","Quick reference",[]],
+ ["setup","Event setup",["OBJECTIVE","GAME SETUP","BOARD"]],
+ ["movement","Turns & movement",["TURNS & MOVEMENT"]],
+ ["challenges","Challenges",["CHALLENGES"]],
+ ["evidence","Proof & submissions",["PROOF & SUBMISSIONS"]],
+ ["economy","Shards & Helms",["ECONOMY","IRONMAN HELMS","MINIGAMES"]],
+ ["shop","Shop & items",["SHOP & ITEMS"]],
+ ["conduct","Fair play & staff",["FAIR PLAY","RECORD KEEPING","STAFF"]],
+ ["final","Final scoring",["END GAME"]]
+];
+const ruleSectionName={"OBJECTIVE":"Objective","GAME SETUP":"Game setup","BOARD":"Board","TURNS & MOVEMENT":"Turns & movement","CHALLENGES":"Challenges","PROOF & SUBMISSIONS":"Proof & submissions","ECONOMY":"Crystal Shards","IRONMAN HELMS":"Ironman Helms","MINIGAMES":"Minigames","SHOP & ITEMS":"Shop & items","FAIR PLAY":"Fair play","RECORD KEEPING":"Record keeping","STAFF":"Staff","END GAME":"End game"};
+let ruleCategory="overview",ruleQuery="",openRules=new Set(),rosterQuery="",rosterUnassigned=false;
 function rulesPanel(){
  if(!data.rules.length)return card("Event rules",p("Full event rules will be revealed by staff."));
- const root=E("div",{class:"og-stack"}),list=E("div",{class:"og-stack"}),input=E("input",{type:"search",class:"og-search",placeholder:"Search rules…","aria-label":"Search rulebook",oninput:()=>filter()});
- function filter(){const q=input.value.toLowerCase();const matches=data.rules.filter(r=>[r.title,r.section,r.text,String(r.number)].join(" ").toLowerCase().includes(q));list.replaceChildren(...[...new Set(matches.map(r=>r.section))].map(section=>card(section,matches.filter(r=>r.section===section).map(r=>E("article",{class:"og-rule"},E("strong",{},r.number+" · "+r.title),p(r.text))))));if(!matches.length)list.append(p("No rules match your search."));}
- root.append(card("Official rulebook",input,p("Movement uses fixed EST (UTC−5). The final cutoff respects the latest actual challenge deadline. Serpentine extra: "+(data.mechanics?.serpentineExtra??"TBA")+", Retribution pool: "+(data.mechanics?.retributionPool??"TBA")+". Failed challenge balances "+(data.mechanics?.allowDebt?"may go below zero":"floor at zero")+". Big Spenders: "+(data.mechanics?.countHelms?"all purchases":"shop only")+". Freeze: "+(data.mechanics?.freezeKeepsChallenge?"keep challenge":"close challenge")+". Gambit: "+(data.mechanics?.gambitCarriesProgress?"approved progress transfers":"progress resets")+".")),list);filter();return root;
+ const categories=[...ruleCategories],categoryFor=section=>ruleCategories.find(c=>c[2].includes(section))?.[0]||"other";
+ const official=data.rules.map((r,i)=>{const section=String(r.section).toUpperCase();return {...r,group:ruleSectionName[section]||r.section,category:categoryFor(section),key:"rule-"+r.number+"-"+i};});
+ if(official.some(r=>r.category==="other"))categories.push(["other","Other rules",[]]);
+ const m=data.mechanics||{};
+ const clarifications=[
+  ["movement","Movement clock","Movement uses fixed EST (UTC−5), at 8 AM and 8 PM."],
+  ["challenges","Failed challenge balance",m.allowDebt?"Failed challenge balances may go below zero.":"Failed challenge balances floor at zero."],
+  ["shop","Serpentine Helm","Configured additional charge: "+(m.serpentineExtra??"TBA")+" shards."],
+  ["shop","Saradomin's Retribution","Configured prize-pool addition: "+(m.retributionPool??"TBA")+" shards."],
+  ["shop","Ice Barrage (Freeze)",m.freezeKeepsChallenge!==false?"The affected team keeps its active challenge, with its deadline extended until the next movement.":"The affected team's active challenge closes when its frozen turn is resolved."],
+  ["shop","TzKal-Zuk's Gambit",m.gambitCarriesProgress!==false?"Approved partial progress follows the swapped challenge. Private screenshots and previously awarded shards do not transfer.":"Approved partial progress does not follow the swapped challenge."],
+  ["final","Big Spenders",m.countHelms!==false?"All purchases, including Ironman Helms, count toward the Big Spenders bonus.":"Only shop purchases count toward the Big Spenders bonus."],
+  ["final","Final challenge cutoff","The final cutoff respects the latest actual challenge deadline; staff must review pending proof before finalizing."]
+ ].map(([category,title,text],i)=>({category,title,text,group:"Event clarifications",section:"Event clarifications",key:"clarification-"+i,clarification:true}));
+ const all=[...official,...clarifications];
+ if(!categories.some(c=>c[0]===ruleCategory))ruleCategory="overview";
+ const root=E("div",{class:"og-rules-page"});
+ const input=E("input",{type:"search",class:"og-search",id:"ogRuleSearch",placeholder:"Search the entire rulebook…","aria-label":"Search all rules",value:ruleQuery,oninput:()=>{ruleQuery=input.value;draw();}});
+ const clear=E("button",{type:"button",class:"odyssey-button secondary",onclick:()=>{input.value="";ruleQuery="";draw();}},"Clear");
+ const nav=E("nav",{class:"og-rule-nav","aria-label":"Rulebook categories"});
+ const mobile=E("select",{id:"ogRuleCategory","aria-label":"Rule category",onchange:e=>choose(e.target.value)},categories.map(([id,label])=>E("option",{value:id},label)));
+ const content=E("section",{class:"og-rules-content","aria-label":"Selected rules"});
+ const results=E("p",{class:"og-rule-results",role:"status","aria-live":"polite"});
+ const choose=id=>{ruleCategory=id;ruleQuery="";input.value="";draw();};
+ function quickLink(id,label){return E("button",{type:"button",class:"og-rule-link",onclick:()=>choose(id)},label+" →");}
+ function overview(){
+  const rewardNames=[["Easy","easy"],["Medium","medium"],["Hard","hard"],["Epic","epic"]];
+  return E("div",{class:"og-stack"},
+   h("Quick reference"),
+   E("div",{class:"og-rule-overview"},
+    E("article",{class:"og-rule-quick"},h("Objective","h3"),p("Complete challenges, earn Crystal Shards and buy Ironman Helms. Most Helms wins."),quickLink("setup","Event setup")),
+    E("article",{class:"og-rule-quick"},h("Movement schedule","h3"),E("div",{class:"og-rule-stat"},"8 AM & 8 PM"),p("Fixed EST (UTC−5) · 20 rounds over 10 days."),quickLink("movement","Movement rules")),
+    E("article",{class:"og-rule-quick"},h("Challenge rewards","h3"),E("div",{class:"og-rule-rewards"},rewardNames.map(([label,color])=>E("div",{},E("span",{},E("i",{class:"odyssey-dot "+color}),label),E("strong",{},(data.rewards[label]??"—")+" shards")))),quickLink("challenges","Challenge rules")),
+    E("article",{class:"og-rule-quick"},h("Proof & approval","h3"),p("Progress starts after landing. Submit legitimate timestamped proof through the website or Discord. Staff approve directly."),quickLink("evidence","Submission rules")),
+    E("article",{class:"og-rule-quick"},h("Ironman Helms","h3"),E("div",{class:"og-rule-stat"},"25 shards"),p("One purchase per Helm tile passed or landed on; the tile relocates immediately after purchase."),quickLink("economy","Shards & Helms")),
+    E("article",{class:"og-rule-quick"},h("Final scoring","h3"),p("MVP and Big Spenders earn bonus Helms. Ties are decided by remaining shards, then sudden death."),quickLink("final","Final scoring rules"))
+   ));
+ }
+ function titleOf(r){return E("span",{class:"og-rule-title"},r.title,r.clarification?null:E("small",{class:"og-rule-number"},"Rule "+r.number));}
+ function clarificationBox(rows){
+  return rows.length?E("aside",{class:"og-rule-clarifications"},h("Current event clarifications","h3"),rows.map(r=>E("div",{class:"og-clarification"},E("strong",{},r.title),p(r.text)))):null;
+ }
+ function categoryContent(){
+  const label=categories.find(c=>c[0]===ruleCategory)?.[1]||"Rules",rows=official.filter(r=>r.category===ruleCategory),section=E("div",{class:"og-rule-category"});
+  const toggle=E("button",{type:"button",class:"odyssey-button secondary",onclick:()=>{const expand=!rows.every(r=>openRules.has(r.key));for(const r of rows)expand?openRules.add(r.key):openRules.delete(r.key);draw();}} ,rows.every(r=>openRules.has(r.key))?"Collapse all":"Expand all");
+  section.append(E("header",{class:"og-rule-content-head"},h(label),rows.length?toggle:null));
+  const clarificationsNode=clarificationBox(clarifications.filter(r=>r.category===ruleCategory));if(clarificationsNode)section.append(clarificationsNode);
+  for(const group of [...new Set(rows.map(r=>r.group))]){
+   const entries=rows.filter(r=>r.group===group);
+   const groupNode=E("div",{class:"og-rule-group"});
+   if(group!==label||new Set(rows.map(r=>r.group)).size>1)groupNode.append(h(group,"h3"));
+   for(const r of entries){
+    const d=E("details",{class:"og-rule-detail","data-rule":String(r.number),ontoggle:()=>{d.open?openRules.add(r.key):openRules.delete(r.key);toggle.textContent=rows.every(r=>openRules.has(r.key))?"Collapse all":"Expand all";}},E("summary",{},titleOf(r)),E("div",{class:"og-rule-body"},p(r.text)));
+    d.open=openRules.has(r.key);
+    groupNode.append(d);
+   }
+   section.append(groupNode);
+  }
+  return section;
+ }
+ function searchContent(query){
+  const terms=query.toLowerCase().trim().split(/\s+/);
+  const matches=all.filter(r=>terms.every(term=>[r.title,r.section,r.group,r.text,r.number===undefined?"":"Rule "+r.number,categories.find(c=>c[0]===r.category)?.[1]].join(" ").toLowerCase().includes(term)));
+  results.textContent=matches.length+" matching "+(matches.length===1?"entry":"entries");
+  const list=E("div",{class:"og-rule-category"},h("Search results"));
+  for(const [id,label] of categories.filter(c=>c[0]!=="overview")){
+   const rows=matches.filter(r=>r.category===id);
+   if(rows.length)list.append(E("section",{class:"og-rule-group"},h(label,"h3"),rows.map(r=>E("article",{class:"og-rule-search-result"},titleOf(r),p(r.text)))));
+  }
+  if(!matches.length)list.append(p("No matching rules. Try another keyword or rule number."));
+  return list;
+ }
+ function draw(){
+  const searching=Boolean(ruleQuery.trim());clear.hidden=!ruleQuery;results.hidden=!searching;
+  if(!searching)results.textContent="";
+  nav.replaceChildren(...categories.map(([id,label])=>E("button",{type:"button","aria-current":String(!searching&&ruleCategory===id),onclick:()=>choose(id)},label)));
+  mobile.value=ruleCategory;
+  content.replaceChildren(searching?searchContent(ruleQuery):ruleCategory==="overview"?overview():categoryContent());
+ }
+ root.append(E("header",{class:"og-card og-rule-header"},h("Official rulebook"),E("div",{class:"og-rule-searchbar"},input,clear),results),E("div",{class:"og-rule-layout"},E("aside",{class:"og-rule-sidebar"},nav,E("label",{class:"og-rule-mobile",for:"ogRuleCategory"},"Category",mobile)),content));
+ draw();return root;
 }
 function shopPanel(){
  if(!data.items.length)return card("Magical Wares",p("Shop items will be revealed by staff."));
@@ -274,12 +366,26 @@ function staffPanel(){
   root.append(card("Event configuration",warning("Confirm the board direction, special tile numbers and ambiguous shop effects before starting. Shop and Helm positions are numbered clockwise from the illustrated Start."),
    form("",[field("startDate","Day 1 (8 AM EST)","date",cfg.startDate,{required:true}),field("shops","Four shop tile numbers","text",cfg.shops.map(x=>x+1).join(", "),{required:true,advanced:true}),field("helm","Initial Helm tile","number",cfg.helm+1,{min:2,max:48,required:true,advanced:true}),field("serpentineExtra","Serpentine extra shards","number",cfg.serpentineExtra??3,{min:0,required:true}),field("retributionPool","Retribution prize-pool shards","number",cfg.retributionPool??25,{min:0,required:true}),yes("allowDebt","Allow negative shard balances",cfg.allowDebt,{advanced:true}),yes("countHelms","Count Helm purchases toward Big Spenders",cfg.countHelms!==false,{advanced:true}),yes("freezeKeepsChallenge","Frozen teams keep their challenge",cfg.freezeKeepsChallenge!==false,{advanced:true}),yes("gambitCarriesProgress","Approved progress follows swapped challenges",cfg.gambitCarriesProgress!==false,{advanced:true})],"Save configuration",v=>act("configure",{...v,shops:v.shops.split(",").map(x=>Number(x.trim())-1),helm:v.helm-1}),{help:"The workbook says 3M / 25M Crystal Shards for the two effects. Enter the actual shard amounts you intend to use.",primary:true}),
    actions(button(data.publicRules?"Hide rulebook":"Reveal rulebook",()=>act("reveal-rules",{reveal:!data.publicRules})),button("Start event (lock roster)",()=>act("start",{confirmed:true},sandbox?"Start the TEST event? No live data changes.":"Start Iron Odyssey? Confirm that Discord / RSN identities, shard costs, board and teams are verified."),false,true))));
-  const roster=card("Team formation",p(sandbox?"The eight dummy signups are already assigned.":"1. Close registration. 2. Sync roster. 3. Verify each RSN and Discord identity, exclude invalid signups, assign teams and captains."),actions(sandbox?null:E("a",{class:"odyssey-button secondary",href:"#registration"},"Signup controls"),button(sandbox?"Sync dummy roster":"Sync closed signup roster",()=>act("sync-roster")),button("Randomize equal-sized teams",()=>act("balance",{},"Replace assignments with a random equal-size distribution and reset captains?"),data.roster.length<4)));
-  for(const r of data.roster)roster.append(form(r.rsn,[select("teamId","Team",[["","Unassigned"],...teamOpts().filter(x=>x[0])],r.teamId)],"Save assignment",v=>act("assign",{discordId:r.discordId,...v}),{help:(r.discordName?"Discord: "+r.discordName+" · ":"")+r.timezone+(r.captainInterest?" · interested in captain":"")}));
+  const assigned=data.roster.filter(r=>r.teamId).length;
+  const roster=card("Team formation",p(sandbox?"The eight dummy signups are already assigned.":"Close registration, sync the roster, verify each RSN and Discord identity, then assign teams and captains."),
+   E("div",{class:"og-roster-metrics"},E("span",{},E("strong",{},data.roster.length)," synced"),E("span",{},E("strong",{},assigned)," assigned"),E("span",{},E("strong",{},data.roster.length-assigned)," unassigned")),
+   actions(sandbox?null:E("a",{class:"odyssey-button secondary",href:"#registration"},"Signup controls"),button(sandbox?"Sync dummy roster":"Sync closed signup roster",()=>act("sync-roster")),button("Randomize equal-sized teams",()=>act("balance",{},"Replace assignments with a random equal-size distribution and reset captains?"),data.roster.length<4)));
+  if(!data.roster.length)roster.append(E("div",{class:"og-roster-empty"},E("strong",{},"No synced players"),p(sandbox?"Initialize the practice roster, then sync again.":"Once registration closes, sync the signup roster to assign players. You can set team names below in the meantime.")));
+  else{
+   const rows=data.roster.map(r=>({r,el:E("div",{class:"og-roster-row"},E("div",{class:"og-roster-person"},E("strong",{},r.rsn),E("small",{},[r.discordName?"Discord: "+r.discordName:"",r.timezone,r.captainInterest?"Interested in captain":"",team(r.teamId)?.captain===r.discordId?"Current captain":""].filter(Boolean).join(" · "))),
+    form("",[select("teamId","Team",[["","Unassigned"],...teamOpts()],r.teamId)],"Save assignment",v=>{if(v.teamId!==r.teamId)act("assign",{discordId:r.discordId,...v});else msg("Assignment is unchanged.");}))}));
+   const count=E("p",{class:"og-roster-result",role:"status","aria-live":"polite"}),search=E("input",{type:"search",class:"og-search",placeholder:"Search players…","aria-label":"Search roster",value:rosterQuery,oninput:()=>{rosterQuery=search.value;filterRoster();}}),check=E("input",{type:"checkbox",checked:rosterUnassigned,onchange:e=>{rosterUnassigned=e.target.checked;filterRoster();}});
+   function filterRoster(){let shown=0;for(const {r,el} of rows){const match=(!rosterUnassigned||!r.teamId)&&[r.rsn,r.discordName,r.discordId,r.timezone,name(r.teamId)].join(" ").toLowerCase().includes(rosterQuery.trim().toLowerCase());el.hidden=!match;if(match)shown++;}count.textContent=shown+" of "+rows.length+" players";}
+   roster.append(E("div",{class:"og-roster-filter"},search,E("label",{},check,"Unassigned only")),count,E("div",{class:"og-roster-list"},rows.map(x=>x.el)));filterRoster();
+  }
   if(data.roster.length)roster.append(E("details",{class:"og-advanced"},E("summary",{},"Exclude an invalid / withdrawn registration"),form("",[select("discordId","Member",data.roster.map(r=>[r.discordId,r.rsn])),field("reason","Reason","text","",{required:true})],"Exclude",v=>act("exclude-signup",v,"Exclude this registration from the event roster?"))));
   if(data.excluded?.length)roster.append(form("Restore excluded registration",[select("discordId","Member",data.excluded.map(r=>[r.discordId,r.rsn])),field("reason","Reason","text","",{required:true})],"Restore",v=>act("restore-signup",v)));
-  const teams=card("Names and captains",...data.teams.map(t=>form(t.name,[field("name","Team name","text",t.name,{required:true,maxlength:50}),select("captain","Captain",[["","Select captain"],...data.roster.filter(p=>p.teamId===t.id).map(p=>[p.discordId,p.rsn])],t.captain)],"Save team",v=>act("team",{teamId:t.id,...v}))));
-  root.append(E("div",{class:"og-grid"},roster,teams));
+  const teams=card("Names and captains",E("div",{class:"og-team-setup-grid"},data.teams.map(t=>{
+   const members=data.roster.filter(p=>p.teamId===t.id);
+   const captainOpts=[["",members.length?"Select captain":"Assign players first"],...members.map(p=>[p.discordId,p.rsn])];
+   return form(t.name,[field("name","Team name","text",t.name,{required:true,maxlength:50}),select("captain","Captain",captainOpts,t.captain)],"Save team",v=>act("team",{teamId:t.id,...v}),{help:members.length+" assigned player"+(members.length===1?"":"s")});
+  })));
+  root.append(roster,teams);
  }else if(active()){
   const t=current(),turn=card("Movement controller",p(data.status==="final"?"All 20 rounds completed. Review the final challenge window.":`Round ${data.round}/20 · ${phase()} · ${data.stage==="idle"?"No current turn":t.name}`));
   if(data.pendingHostile)turn.append(warning(`Pending ${data.items.find(i=>i.id===data.pendingHostile.item)?.name}: ${name(data.pendingHostile.from)} → ${name(data.pendingHostile.to)}. Allow the target to respond before resolving.`),button("Resolve hostile item",()=>act("resolve-hostile",{},"Resolve item after response opportunity?"),false,true));
@@ -298,7 +404,7 @@ function staffPanel(){
     form("Remove participant",[select("discordId","Member",data.roster.map(p=>[p.discordId,p.rsn+" · "+name(p.teamId)])),field("reason","Reason","text","",{required:true})],"Remove",v=>act("remove-member",v,"Remove this participant? Their existing evidence stays in the record."))));
   if(data.status==="final")root.append(card("Finalize competition",p("Final cutoff: "+date(new Date(Math.max(Date.parse(currentTime(21)),...data.teams.filter(t=>t.challenge?.status==="active").map(t=>Date.parse(t.challenge.deadline)))).toISOString())+". Finish reviewing evidence first."),form("",[select("mvpDiscordId","EHP MVP",data.roster.map(p=>[p.discordId,p.rsn+" · "+name(p.teamId)]),data.roster[0]?.discordId),field("mvpReason","EHP evidence","textarea","",{required:true}),select("spenderTeamId","Big Spenders choice if tied",[["","Select only if tied"],...teamOpts()],""),field("spenderReason","Spender tie reason"),select("suddenDeathWinner","Sudden-death winner if still tied",[["","Select only if tied"],...teamOpts()],""),field("suddenDeathReason","Sudden-death outcome"),field("reason","Early-close reason (only if needed)","text","",{advanced:true})],"Finalize & lock results",v=>act("finalize",v,"Apply both bonuses, settle the last challenges and permanently lock the winner?"),{primary:true,help:"The engine applies MVP and Big Spenders bonuses, then ranks by Helms and remaining shards. A sudden-death winner is used only if those are tied."})));
  }
- root.append(card("Challenge library (staff only)",p("Random draws reference these 78 workbook challenges. They are never exposed to the public before assignment."),...["Easy","Medium","Hard","Epic"].map(d=>E("details",{},E("summary",{},d+" · "+data.challengeLibrary.filter(c=>c.difficulty===d).length+" challenges"),E("ul",{},data.challengeLibrary.filter(c=>c.difficulty===d).map(c=>E("li",{},c.name)))))));
+ root.append(card("Challenge library (staff only)",p("Random draws reference these "+data.challengeLibrary.length+" workbook challenges. They are never exposed to the public before assignment."),E("div",{class:"og-challenge-library-grid"},["Easy","Medium","Hard","Epic"].map(d=>E("details",{class:"og-library-group"},E("summary",{},E("i",{class:"odyssey-dot "+d.toLowerCase()}),d+" · "+data.challengeLibrary.filter(c=>c.difficulty===d).length+" challenges"),E("ul",{},data.challengeLibrary.filter(c=>c.difficulty===d).map(c=>E("li",{},c.name))))))));
  return root;
 }
 if(invalidMode){msg("Invalid test-mode link. Open Test Mode from the admin page.","error");return;}
