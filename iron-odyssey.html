@@ -26,7 +26,8 @@
       </div>
       <div class="odyssey-event-status">
         <span id="odysseyBadge" class="odyssey-status-badge">Checking registration…</span>
-        <span>Event dates to be announced</span>
+        <span id="odysseyEventDate">Event dates to be announced</span>
+        <a class="odyssey-button secondary" href="/iron-odyssey-game.html">Open event dashboard →</a>
       </div>
     </header>
     <div class="odyssey-layout">
@@ -89,8 +90,9 @@
       <p id="odysseyRosterEmpty">Loading roster…</p>
     </section>
     <section id="odysseyStaff" class="odyssey-card odyssey-staff" aria-labelledby="staff-heading" hidden>
-      <div><h2 id="staff-heading">Staff registration controls</h2><p>Close registration to freeze the roster, then export it for team assignments.</p></div>
+      <div><h2 id="staff-heading">Staff registration controls</h2><p>Close registration, then open the event organizer to verify identities, exclude ineligible players and assign teams.</p></div>
       <div class="odyssey-staff-actions">
+        <a class="odyssey-button secondary" href="/iron-odyssey-game.html#staff">Manage teams &amp; roster</a>
         <button id="odysseyToggle" class="odyssey-button secondary" type="button" disabled>Close registration</button>
         <button id="odysseyExport" class="odyssey-button secondary" type="button" disabled>Export signup sheet (CSV)</button>
       </div>

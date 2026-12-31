@@ -47,7 +47,7 @@ function constantTimeEqual(a, b) {
 export async function createSessionCookie(session, env) {
   // UTF-8 encoding matters here: Discord display names/nicknames can contain
   // emoji and non-Latin characters, which plain btoa(JSON.stringify(...)) cannot encode.
-  const payload = utf8ToBase64Url(JSON.stringify(session));
+  const payload = utf8ToBase64Url(JSON.stringify({...session,odysseyExpiresAt:Date.now()+30*86400000}));
   const signature = await signPayload(payload, env.SESSION_SECRET);
   return `${payload}.${signature}`;
 }

@@ -143,4 +143,5 @@
   });
   fillZones();
   load();
+  fetch("/api/iron-odyssey/game",{cache:"no-store",credentials:"same-origin"}).then(r=>r.ok?r.json():null).then(g=>{if(g?.startDate) $("odysseyEventDate").textContent="Starts "+g.startDate+" at 8 AM EST";}).catch(()=>{});
 })();
