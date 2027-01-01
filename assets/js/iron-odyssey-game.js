@@ -3,7 +3,8 @@
 const $=id=>document.getElementById(id), params=new URL("https://odyssey.invalid/"+(location.search||"")).searchParams,
  sandbox=params.getAll("sandbox").length===1&&params.get("sandbox")==="1", invalidMode=(params.has("sandbox")&&!sandbox)||(!sandbox&&params.has("as"))||params.getAll("as").length>1, preview=sandbox?(params.get("as")||""):"",
  scoped=path=>sandbox?path+(path.includes("?")?"&":"?")+"sandbox=1"+(preview?"&as="+encodeURIComponent(preview):""):path,
- endpoint=scoped("/api/iron-odyssey/game"),modeHeaders=sandbox?{"X-Odyssey-Mode":"test"}:{}, colors=["#cb4b50","#247ec4","#2f9b62","#ae6bce"];
+ endpoint=scoped("/api/iron-odyssey/game"),modeHeaders=sandbox?{"X-Odyssey-Mode":"test"}:{};
+const TEAM_ICONS=Object.freeze({t1:"/assets/images/iron-odyssey/team-spider.webp",t2:"/assets/images/iron-odyssey/team-dragon.webp",t3:"/assets/images/iron-odyssey/team-hooded.webp",t4:"/assets/images/iron-odyssey/team-warrior.webp"});
 const validTabs=["board","team","rules","shop","log","staff",...(!sandbox&&!invalidMode?["registration"]:[])];
 let data=null,busy=false,tab=validTabs.includes((location.hash||"").slice(1))?location.hash.slice(1):"board",selectedTile=0,actingTeam="",lastVersion=-1,evidenceDraft=false;
 const E=(tag,attrs={},...children)=>{
@@ -12,6 +13,7 @@ const E=(tag,attrs={},...children)=>{
   for(const c of children.flat(Infinity))if(c!==null&&c!==undefined)el.append(c instanceof Node?c:document.createTextNode(String(c)));
   return el;
 };
+const teamIcon=(t,cls="og-team-icon",attrs={})=>TEAM_ICONS[t.id]?E("img",{src:TEAM_ICONS[t.id],class:cls,alt:"","data-team-id":t.id,...attrs}):null;
 const p=text=>E("p",{},text), h=(text,tag="h2")=>E(tag,{},text), card=(title,...children)=>E("section",{class:"og-card"},title?h(title):null,children);
 const button=(text,fn,disabled=false,primary=false)=>E("button",{class:"odyssey-button "+(primary?"primary":"secondary"),type:"button",disabled:busy||disabled,onclick:fn},text);
 const actions=(...children)=>E("div",{class:"og-actions"},children);
@@ -28,12 +30,13 @@ async function request(options={}){
  if(!response.ok||!result){const e=Error(result?.error||"Event request failed.");e.status=response.status;e.uncertain=!result||response.status>=500;throw e;}return result;
 }
 async function load(force=false,silent=false){
+ const hadData=Boolean(data);
  try{
   const next=await request();if(typeof next.version!=="number"||!Array.isArray(next.teams)||Boolean(next.testMode)!==sandbox)throw Error("Invalid event response.");
-  if(force||next.version!==lastVersion||next.staff!==data?.staff||next.me?.teamId!==data?.me?.teamId){
+  if(force||next.version!==lastVersion||next.staff!==data?.staff||next.signedIn!==data?.signedIn||next.me?.teamId!==data?.me?.teamId){
    data=next;lastVersion=next.version;$("ogApp").hidden=false;render();
   }
-  if(!silent)msg("Event state loaded.");
+  if(!silent||!hadData)msg("Event state loaded.");
   return true;
  }catch(error){
   if(sandbox&&(error.status===401||error.status===403)){
@@ -50,7 +53,7 @@ async function act(action,fields={},confirmText=""){
  try{
   const options={method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,id:crypto.randomUUID(),version:data.version,...fields,testMode:sandbox})};
   let res;try{res=await request(options);}catch(e){if(!e.uncertain)throw e;res=await request(options);}
-  busy=false;const ok=await load(true,true);msg(ok?(res.entry||"Action saved."):"Action saved, but refresh failed. Use Refresh before continuing.",ok?"success":"error");
+  busy=false;const ok=await load(true,true);msg(ok?(res.entry||"Action saved."):"Action saved. Wait for the automatic update or reload the page before continuing.",ok?"success":"error");
  }catch(error){busy=false;await load(true,true);msg(error.uncertain?"Could not confirm the action. Check the action log after refreshing before repeating.":error.message,"error");}
  finally{busy=false;}
 }
@@ -72,7 +75,7 @@ async function submitEvidence(instanceId,id,v){
   const result=await response.json().catch(()=>null);
   if(!response.ok||!result?.ok)throw Error(result?.error||"Evidence request failed. Retry if needed.");
   busy=false;const ok=await load(true,true);
-  msg(ok?"Evidence submitted for review.":"Evidence saved. Use Refresh before continuing.",ok?"success":"error");
+  msg(ok?"Evidence submitted for review.":"Evidence saved. Wait for the automatic update or reload the page before continuing.",ok?"success":"error");
  }catch(error){msg(error.message,"error");}
  finally{busy=false;buttons.forEach(([b,disabled])=>b.disabled=disabled);}
 }
@@ -100,10 +103,17 @@ function form(title,fields,submitLabel,fn,opts={}){
  root.append(E("button",{type:"submit",class:"odyssey-button "+(opts.primary?"primary":"secondary"),disabled:busy||opts.disabled},submitLabel));return root;
 }
 const warning=text=>E("div",{class:"og-warning"},text);
+function staffAccessPanel(){
+ return card("Staff access required",p("Council and Event Moderators can manage this event. If you already have either role, sign out and sign back in through Account."));
+}
 function renderMode(){
  const mode=$("ogMode");if(!mode)return;
  if(!sandbox){
-  mode.hidden=!data.staff;if(data.staff)mode.replaceChildren(E("a",{class:"odyssey-button secondary",href:"/iron-odyssey-game.html?sandbox=1#staff"},"Open Test Mode 🧪"));return;
+  mode.className="";
+  mode.hidden=!data.staff;
+  if(data.staff)mode.replaceChildren(E("a",{class:"odyssey-button secondary",href:"/iron-odyssey-game.html?sandbox=1#staff"},"Open Test Mode 🧪"));
+  else mode.replaceChildren();
+  return;
  }
  mode.hidden=false;mode.className="og-test-banner";
  const options=[["","Organizer / staff"],["public","Public (read-only)"],...data.testPlayers.map(m=>[m.id,m.rsn+(m.captain?" · Captain":" · Member")])];
@@ -124,7 +134,7 @@ function switchTab(id,updateHash=true){
 function render(){
  renderMode();
  evidenceDraft=false;
- if(tab==="staff"&&!data.staff)tab="board";
+ if(tab==="staff"&&!data.staff&&sandbox)tab="board";
  if(!validTabs.includes(tab))tab="board";
  const registration=$("ogRegistrationSection");if(registration)registration.hidden=tab!=="registration";
  $("ogPanel").hidden=tab==="registration";
@@ -134,7 +144,7 @@ function render(){
  $("ogKpis").replaceChildren(...kpis.map(([l,v])=>E("div",{class:"og-kpi"},E("span",{},l),E("strong",{},v))));
  const tabs=[["board","Board & standings"],...(!sandbox?[["registration","Registration"]]:[]),["team","Team dashboard"],["rules","Rules"],["shop","Magical Wares"],["log","Action log"],...(data.staff?[["staff","Staff controls"]]:[])];
  $("ogTabs").replaceChildren(...tabs.map(([id,label])=>E("button",{type:"button","aria-current":String(tab===id),onclick:()=>switchTab(id)},label)));
- const renderers={board:boardPanel,team:teamPanel,rules:rulesPanel,shop:shopPanel,log:logPanel,staff:staffPanel};
+ const renderers={board:boardPanel,team:teamPanel,rules:rulesPanel,shop:shopPanel,log:logPanel,staff:()=>data.staff?staffPanel():staffAccessPanel()};
  if(tab==="registration")$("ogPanel").replaceChildren();else $("ogPanel").replaceChildren(renderers[tab]());
 }
 function boardPanel(){
@@ -148,16 +158,17 @@ function boardPanel(){
   const b=E("button",{type:"button",class:"og-tile "+kind+(tile.index===selectedTile?" selected":""),style:{left:tile.x+"%",top:tile.y+"%"},"aria-label":tileInfo(tile.index),title:tileInfo(tile.index),onclick:()=>{selectedTile=tile.index;map.querySelectorAll(".og-tile").forEach(n=>n.classList.remove("selected"));b.classList.add("selected");info.textContent=tileInfo(tile.index);}},tile.index+1);
   map.append(b);
  }
- data.teams.forEach((t,i)=>{
+ data.teams.forEach(t=>{
   const tile=data.board[t.position],same=data.teams.filter(x=>x.position===t.position),j=same.indexOf(t);
-  const offset=(j-(same.length-1)/2)*2;
-  map.append(E("span",{class:"og-team-token",style:{left:(tile.x+offset)+"%",top:(tile.y-4)+"%",background:colors[i]},title:t.name},i+1));
+  const half=(same.length-1)*2.3,center=Math.max(2.3+half,Math.min(97.7-half,tile.x)),offset=(j-(same.length-1)/2)*4.6,below=tile.y<16;
+  const icon=teamIcon(t,"og-team-token"+(below?" below":""),{style:{left:(center+offset)+"%",top:(tile.y+(below?2.7:-2.7))+"%"},alt:t.name+" board marker",title:t.name});
+  if(icon)map.append(icon);
  });
  info.textContent=tileInfo(selectedTile);
- const legend=E("div",{class:"og-board-legend"},data.teams.map((t,i)=>E("span",{class:"og-pill"},E("i",{class:"og-dot",style:{background:colors[i]}}),t.name)),E("span",{class:"og-pill"},"Purple = shop"),E("span",{class:"og-pill"},"Silver = current Helm"));
+ const legend=E("div",{class:"og-board-legend"},data.teams.map(t=>E("span",{class:"og-pill"},teamIcon(t,"og-legend-icon"),t.name)),E("span",{class:"og-pill"},"Purple = shop"),E("span",{class:"og-pill"},"Silver = current Helm"));
  const board=card(sandbox?"Practice board":"Live board",map,legend,info,p("Numbered overlays show authoritative tile locations; the illustrated shop and Helm icons are decorative after relocation."));
  const leaderboard=card("Standings",data.result?warning(name(data.result.winnerId)+" wins Iron Odyssey! MVP: "+data.result.mvpRsn+" · Big Spenders: "+name(data.result.spenderId)):null,
-  [...data.teams].sort((a,b)=>b.helms-a.helms||b.shards-a.shards).map(t=>E("div",{class:"og-team-row"},E("div",{},E("strong",{},t.name),E("small",{},"Tile "+(t.position+1)+(t.challenge?" · "+t.challenge.difficulty+" ("+t.challenge.status+")":""))),E("div",{class:"og-value"},fmt(t.helms),E("small",{},"Helms")),E("div",{class:"og-value"},fmt(t.shards),E("small",{},"Shards")))));
+  [...data.teams].sort((a,b)=>b.helms-a.helms||b.shards-a.shards).map(t=>E("div",{class:"og-team-row"},E("div",{class:"og-team-identity"},teamIcon(t),E("div",{},E("strong",{},t.name),E("small",{},"Tile "+(t.position+1)+(t.challenge?" · "+t.challenge.difficulty+" ("+t.challenge.status+")":"")))),E("div",{class:"og-value"},fmt(t.helms),E("small",{},"Helms")),E("div",{class:"og-value"},fmt(t.shards),E("small",{},"Shards")))));
  const round=card("Movement schedule",p(data.status==="setup"?"Registration and team formation are in progress.":`Round ${data.round}/20 · ${phase()}`),data.stage!=="idle"?p("Current team: "+current().name):null,data.turn?.roll?.length?p("Roll: "+data.turn.roll.join(" + ")):null,p("Movement: 8 AM and 8 PM EST (fixed UTC−5)."),data.startDate&&data.round<20?p("Next scheduled round: "+date(currentTime(data.round+1))):null,p("Play order: "+data.order.map(name).join(" → ")),data.pendingHostile?warning(name(data.pendingHostile.to)+" has an item response opportunity."):null);
  return E("div",{class:"og-grid"},board,E("div",{class:"og-stack"},leaderboard,round));
 }
@@ -189,7 +200,7 @@ function teamPanel(){
  if(!t&&sandbox)return card("Your team",p("Select a dummy team member using Preview as above."));
  if(!t)return card("Your team",p(data.signedIn?"You have not been assigned to a team yet.":"Sign in with Discord to view your team and submit proof."),E("a",{class:"odyssey-button primary",href:data.signedIn?"#registration":"/api/auth/login?refresh=1&returnTo=%2Firon-odyssey-game.html%23team"},data.signedIn?"View registration":"Sign in with Discord"));
  const c=t.challenge;
- const heading=card(t.name,teamChooser(t),E("div",{class:"og-kpis"},[["Helms",t.helms],["Shards",t.shards],["Total spend",t.totalSpent??t.shopSpent],["Tile",t.position+1]].map(([label,v])=>E("div",{class:"og-kpi"},E("span",{},label),E("strong",{},fmt(v))))),h("Roster","h3"),p(t.members.map(m=>m.rsn+(m.captain?" (Captain)":"")).join(", ")||"No members assigned."));
+ const heading=card("",E("div",{class:"og-team-heading"},teamIcon(t,"og-team-icon large"),h(t.name)),teamChooser(t),E("div",{class:"og-kpis"},[["Helms",t.helms],["Shards",t.shards],["Total spend",t.totalSpent??t.shopSpent],["Tile",t.position+1]].map(([label,v])=>E("div",{class:"og-kpi"},E("span",{},label),E("strong",{},fmt(v))))),h("Roster","h3"),p(t.members.map(m=>m.rsn+(m.captain?" (Captain)":"")).join(", ")||"No members assigned."));
  if(canAct(t)&&data.status==="active"&&data.stage==="helm"&&current()?.id===t.id)heading.append(warning("Your team has an Ironman Helm purchase opportunity."),actions(button("Buy Helm · 25 shards",()=>act("helm-choice",{teamId:t.id,buy:true},"Buy one Ironman Helm?"),t.shards<25,true),button("Skip Helm",()=>act("helm-choice",{teamId:t.id,buy:false},"Skip this opportunity?"))));
  if(data.pendingHostile?.to===t.id&&canAct(t))heading.append(warning("An opposing team targeted you with an item. Open Magical Wares to respond before staff resolves."),button("Respond in Magical Wares",()=>{tab="shop";render();}));
  const challenge=card("Active challenge",!c?p("No assigned challenge yet."):E("div",{class:"og-challenge"},h(c.name||c.difficulty,"h3"),p(c.difficulty+" · "+c.status+" · "+c.reward+" shards"),p("Assigned "+date(c.startedAt)+" · Deadline "+date(c.deadline)),p(c.progress||"No progress note yet."),c.contributions?E("div",{class:"og-contribution"},E("strong",{},fmt(c.contributions.approved)+" / "+fmt(c.contributions.target)+" "+c.contributions.unit+" approved"),E("progress",{value:Math.min(c.contributions.approved,c.contributions.target),max:c.contributions.target}),p(fmt(c.contributions.pending)+" pending review")):null));
@@ -230,7 +241,7 @@ const ruleCategories=[
 const ruleSectionName={"OBJECTIVE":"Objective","GAME SETUP":"Game setup","BOARD":"Board","TURNS & MOVEMENT":"Turns & movement","CHALLENGES":"Challenges","PROOF & SUBMISSIONS":"Proof & submissions","ECONOMY":"Crystal Shards","IRONMAN HELMS":"Ironman Helms","MINIGAMES":"Minigames","SHOP & ITEMS":"Shop & items","FAIR PLAY":"Fair play","RECORD KEEPING":"Record keeping","STAFF":"Staff","END GAME":"End game"};
 let ruleCategory="overview",ruleQuery="",openRules=new Set(),rosterQuery="",rosterUnassigned=false;
 function rulesPanel(){
- if(!data.rules.length)return card("Event rules",p("Full event rules will be revealed by staff."));
+ if(!data.rules.length)return card("Event rules",p("Full event rules will be revealed by staff."),sandbox?null:p("Council and Event Moderators who cannot access the rulebook should sign out and sign back in through Account."));
  const categories=[...ruleCategories],categoryFor=section=>ruleCategories.find(c=>c[2].includes(section))?.[0]||"other";
  const official=data.rules.map((r,i)=>{const section=String(r.section).toUpperCase();return {...r,group:ruleSectionName[section]||r.section,category:categoryFor(section),key:"rule-"+r.number+"-"+i};});
  if(official.some(r=>r.category==="other"))categories.push(["other","Other rules",[]]);
@@ -383,7 +394,7 @@ function staffPanel(){
   const teams=card("Names and captains",E("div",{class:"og-team-setup-grid"},data.teams.map(t=>{
    const members=data.roster.filter(p=>p.teamId===t.id);
    const captainOpts=[["",members.length?"Select captain":"Assign players first"],...members.map(p=>[p.discordId,p.rsn])];
-   return form(t.name,[field("name","Team name","text",t.name,{required:true,maxlength:50}),select("captain","Captain",captainOpts,t.captain)],"Save team",v=>act("team",{teamId:t.id,...v}),{help:members.length+" assigned player"+(members.length===1?"":"s")});
+   return form(E("span",{class:"og-team-title"},teamIcon(t),t.name),[field("name","Team name","text",t.name,{required:true,maxlength:50}),select("captain","Captain",captainOpts,t.captain)],"Save team",v=>act("team",{teamId:t.id,...v}),{help:members.length+" assigned player"+(members.length===1?"":"s")});
   })));
   root.append(roster,teams);
  }else if(active()){
@@ -410,7 +421,7 @@ function staffPanel(){
 if(invalidMode){msg("Invalid test-mode link. Open Test Mode from the admin page.","error");return;}
 function showTestLogin(){
  const mode=$("ogMode");
- if(mode){mode.hidden=false;mode.className="og-test-banner";mode.replaceChildren(E("strong",{},"TEST MODE — staff-only rehearsal"),p("Council and Event Moderators can access this isolated rehearsal. Refresh your Discord session if your access has changed."),E("a",{class:"odyssey-button secondary",href:"/api/auth/login?refresh=1&returnTo="+encodeURIComponent("/iron-odyssey-game.html?sandbox=1#staff")},"Sign in / refresh Discord access"));}
+ if(mode){mode.hidden=false;mode.className="og-test-banner";mode.replaceChildren(E("strong",{},"TEST MODE — staff-only rehearsal"),p("Council and Event Moderators can access this isolated rehearsal. If you already have either role, sign out and sign back in through Account."));}
 }
 if(sandbox){
  showTestLogin();
@@ -424,7 +435,6 @@ if(typeof window!=="undefined")window.addEventListener("hashchange",()=>{
  if(validTabs.includes(hash))switchTab(hash,false);
 });
 switchTab(tab,false);
-$("ogRefresh").addEventListener("click",()=>{if(!busy){load(true);if(tab==="registration"&&typeof window!=="undefined")window.dispatchEvent(new Event("odyssey:registration"));}});
 load(true);
 setInterval(()=>{if(!busy&&!evidenceDraft&&!["INPUT","SELECT","TEXTAREA"].includes(document.activeElement?.tagName)&&!document.hidden&&!$("ogProofFile")?.files?.length)load(false,true);},25000);
 })();

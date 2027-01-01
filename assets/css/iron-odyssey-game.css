@@ -13,10 +13,11 @@
 .og-board-wrap img{display:block;width:100%;height:100%;object-fit:contain}
 .og-tile{position:absolute;transform:translate(-50%,-50%);border:1px solid rgba(255,255,255,.6);border-radius:50%;width:clamp(13px,2.3vw,28px);height:clamp(13px,2.3vw,28px);padding:0;background:#111d;color:#fff;font:700 clamp(8px,1vw,12px) var(--d-num);cursor:pointer;z-index:1}
 .og-tile.selected{outline:2px solid white;outline-offset:2px}.og-tile.shop{border-radius:5px;background:#452591;outline:1px solid #d8c0ff}.og-tile.helm{border-radius:5px;background:#576b81;outline:1px solid #eff3ff}
-.og-team-token{position:absolute;transform:translate(-50%,-50%);z-index:3;pointer-events:none;min-width:18px;height:18px;border:1px solid #fff;border-radius:5px;text-align:center;color:white;font:bold 10px/16px var(--d-ui);box-shadow:0 2px 4px #000}
+.og-board-wrap>img.og-team-token{position:absolute;transform:translate(-50%,-100%);z-index:3;pointer-events:none;width:clamp(14px,3.6%,40px);height:auto;object-fit:contain;filter:drop-shadow(0 2px 2px #0009)}.og-board-wrap>img.og-team-token.below{transform:translate(-50%,0)}
 .og-board-legend,.og-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.og-board-legend{margin-top:12px;font-size:.75rem;color:var(--d-text-2)}
 .og-pill{border-radius:4px;background:var(--d-s2);padding:5px 8px;font-size:.73rem;font-weight:700;display:inline-flex;gap:5px;align-items:center;color:var(--d-text-2)}
-.og-dot{width:9px;height:9px;border-radius:3px;display:inline-block}.og-team-row{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:start;padding:11px 0;border-bottom:1px solid var(--d-line-2)}
+.og-legend-icon{width:20px;height:30px;object-fit:contain;flex:none}.og-team-icon{width:28px;height:43px;object-fit:contain;flex:none}.og-team-icon.large{width:38px;height:58px}.og-team-identity,.og-team-title,.og-team-heading{display:flex;align-items:center;gap:9px;min-width:0}.og-team-identity>div{min-width:0;overflow-wrap:anywhere}.og-team-heading h2{margin:0;overflow-wrap:anywhere}.og-team-heading{margin-bottom:10px}
+.og-team-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:start;padding:11px 0;border-bottom:1px solid var(--d-line-2)}
 .og-team-row:last-child{border-bottom:0}.og-team-row strong{color:var(--d-text);font-size:.9rem}.og-team-row small{display:block;color:var(--d-muted);font-size:.72rem;margin-top:4px}.og-team-row .og-value{text-align:right;font-family:var(--d-num);font-size:.9rem;color:var(--d-text)}
 .og-forms{display:grid;gap:12px}.og-form{display:grid;gap:8px;border:1px solid var(--d-line-2);background:var(--d-s2);border-radius:6px;padding:13px}
 .og-form label{display:grid;gap:4px;font-size:.77rem;color:var(--d-text-2);font-weight:650}
@@ -34,7 +35,7 @@
 .og-select-team{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}.og-select-team select{max-width:100%;background:var(--d-s2);color:var(--d-text);padding:9px;border:1px solid var(--d-line-2);border-radius:5px}
 .og-challenge{border-left:3px solid var(--d-ember);padding:10px 13px;background:var(--d-s2);margin:8px 0}
 @media(max-width:900px){.og-grid{grid-template-columns:1fr}.og-kpis{grid-template-columns:repeat(2,1fr)}}
-@media(max-width:520px){.og-card{padding:12px}.og-board-wrap{overflow:visible}.og-team-token{min-width:14px;height:14px;font-size:8px;line-height:12px}.og-tile{width:14px;height:14px}.og-fields{grid-template-columns:1fr}.og-shop-grid{grid-template-columns:1fr}.og-tabs button{padding:8px 10px}.og-kpi{padding:12px}}
+@media(max-width:520px){.og-card{padding:12px}.og-board-wrap{overflow:visible}.og-tile{width:14px;height:14px}.og-fields{grid-template-columns:1fr}.og-shop-grid{grid-template-columns:1fr}.og-tabs button{padding:8px 10px}.og-kpi{padding:12px}}
 
 .og-test-banner{border:2px solid #e5ad4d;border-radius:8px;background:rgba(132,92,20,.21);padding:14px 16px;margin:12px 0 18px;color:var(--d-text);display:grid;gap:7px}
 .og-test-banner[hidden]{display:none}.og-test-banner strong{color:#f0bf68;font-weight:800;letter-spacing:.035em}.og-test-banner p{margin:0;font-size:.9rem}.og-test-banner .og-select-team{margin:0}.og-test-banner .odyssey-button{justify-self:start}
