@@ -10,7 +10,10 @@
     captain = $("odysseyCaptain"), submit = $("odysseySubmit"), withdraw = $("odysseyWithdraw"), roster = $("odysseyRoster"),
     toggle = $("odysseyToggle"), exportButton = $("odysseyExport");
   if(!form)return;
-  let state = null, busy = false;
+  let state = null, busy = false, pendingRegistration = null;
+  const guideDialog = $("odysseyGuideDialog"), guideAck = $("odysseyGuideAck"),
+    guideConfirm = $("odysseyGuideConfirm"), guideCancel = $("odysseyGuideCancel"),
+    guideContent = $("odysseyGuideContent"), guideTitle = $("odysseyGuideTitle");
 
   function message(text, kind = "") {
     $("odysseyStatus").textContent = text;
@@ -68,12 +71,12 @@
     rsn.value = mine?.rsn || "";
     fillZones(mine?.timezone || defaultZone());
     captain.checked = mine?.captainInterest === true;
-    submit.textContent = mine ? "Update registration" : "Sign Up";
+    submit.textContent = mine ? "Update registration" : "Review & sign up";
     if (!state.signupOpen) message(mine ? "You're registered. Registration is closed; your entry is locked." : "Registration is closed.", mine ? "success" : "");
     else if (!state.signedIn) message("Sign in with Discord to join the event.");
     else if (!state.eligible) message("You must be a member of the Ironkin Discord to register.", "error");
     else if (mine) message("You're registered! You can update or withdraw your entry until registration closes.", "success");
-    else message("Ready to join? Enter your username and timezone.");
+    else message("Enter your username and timezone, then review the How to Play guide to confirm your signup.");
     renderStaff();
     controls();
   }
@@ -117,10 +120,47 @@
     } finally { busy = false; controls(); }
   }
   const post = body => ({ method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body) });
+  function register(payload) {
+    return mutate(post(payload), "Verifying your username with Wise Old Man…", "You're signed up for Iron Odyssey! Watch for team assignments after registration closes.");
+  }
+  function showGuide(payload) {
+    if (!globalThis.IronOdysseyGuide || !guideAck || !guideConfirm || !guideCancel || !guideTitle || !guideContent || typeof guideDialog?.showModal !== "function") {
+      message("The How to Play guide could not open. Reload the page before signing up.", "error");
+      return;
+    }
+    if (guideDialog.open) return;
+    pendingRegistration = payload;
+    guideContent.replaceChildren(globalThis.IronOdysseyGuide.render());
+    guideAck.checked = false;
+    guideConfirm.disabled = true;
+    try { guideDialog.showModal(); }
+    catch { pendingRegistration = null; message("The How to Play guide could not open. Reload the page before signing up.", "error"); return; }
+    guideContent.scrollTop = 0;
+    guideTitle.focus();
+  }
+  function cancelGuide() {
+    pendingRegistration = null;
+    if (guideDialog?.open) guideDialog.close();
+  }
+  guideAck?.addEventListener("change", () => { guideConfirm.disabled = !guideAck.checked; });
+  guideCancel?.addEventListener("click", cancelGuide);
+  guideDialog?.addEventListener("cancel", event => { event.preventDefault(); cancelGuide(); });
+  guideConfirm?.addEventListener("click", () => {
+    if (!guideAck.checked || !pendingRegistration || !guideDialog.open || busy) return;
+    const payload = pendingRegistration;
+    cancelGuide();
+    if (!state?.signupOpen || !state?.eligible) {
+      message("Registration is no longer available. Reload to check its status.", "error");
+      return;
+    }
+    register(payload);
+  });
   form.addEventListener("submit", event => {
     event.preventDefault();
     if (!state?.signupOpen || !state?.eligible || busy) return;
-    mutate(post({ action:"register", rsn:rsn.value.trim(), timezone:zone.value, captainInterest:captain.checked }), "Verifying your username with Wise Old Man…", "You're signed up for Iron Odyssey!");
+    const payload = {action:"register",rsn:rsn.value.trim(),timezone:zone.value,captainInterest:captain.checked};
+    if (state.mySignup) register(payload);
+    else showGuide(payload);
   });
   withdraw.addEventListener("click", () => {
     if (!state?.mySignup || !state.signupOpen || busy || !confirm("Withdraw from Iron Odyssey?")) return;
